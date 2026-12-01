@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-    <!-- Chart.js -->
+  <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -35,7 +35,7 @@
 
   <style>
     html, body {
-      height: 100%;
+      min-height: 100%;
       background-color: #090d16;
       color: #f8fafc;
       font-family: 'Inter', sans-serif;
@@ -53,6 +53,13 @@
       background: linear-gradient(145deg, rgba(16, 185, 129, 0.16) 0%, rgba(6, 78, 59, 0.25) 100%);
       border: 1px solid rgba(52, 211, 153, 0.35);
       box-shadow: 0 4px 16px -4px rgba(16, 185, 129, 0.15);
+    }
+
+    /* Working + Garbage Collection in Progress: Yellow border and warm yellow shadow */
+    .widget-garbage {
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.14) 0%, rgba(161, 98, 7, 0.28) 100%);
+      border: 2px solid #eab308;
+      box-shadow: 0 0 18px rgba(234, 179, 8, 0.42), 0 4px 16px -2px rgba(202, 138, 4, 0.35);
     }
 
     .widget-out {
@@ -77,6 +84,15 @@
       animation: blink-lift 1.4s infinite ease-in-out;
     }
 
+    /* Blinking Dark Yellow Dustbin Icon for Garbage Collection */
+    @keyframes blink-bin {
+      0%, 100% { opacity: 1; transform: scale(1.05); }
+      50% { opacity: 0.2; transform: scale(0.88); }
+    }
+    .animate-blink-bin {
+      animation: blink-bin 1.1s infinite ease-in-out;
+    }
+
     /* Custom Scrollbar for Audit Table */
     ::-webkit-scrollbar {
       width: 6px;
@@ -93,8 +109,8 @@
 </head>
 <body class="min-h-[100dvh] flex flex-col selection:bg-emerald-500/30">
 
-  <!-- Main Wrapper: uses dynamic viewport height (100dvh) so mobile screens fill evenly with zero top gap -->
-  <div class="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-2.5 pb-3 sm:py-5 flex-1 flex flex-col">
+  <!-- Main Wrapper: min-h-[100dvh] prevents mobile widget compression/overlap with below-the-fold sections -->
+  <div class="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-2.5 pb-6 sm:py-5 flex-1 flex flex-col">
 
     <!-- Compact Top Header -->
     <header class="flex items-center justify-between gap-2 mb-2 sm:mb-4 pb-2 border-b border-slate-800/80 shrink-0">
@@ -120,25 +136,25 @@
       </div>
     </header>
 
-    <!-- Technician/Admin Instruction Banner (Hidden in Resident View) -->
+    <!-- Staff Instruction Banner (Hidden in Resident View) -->
     <div id="staff-banner" class="hidden mb-2 sm:mb-3 px-3 py-1.5 rounded-lg bg-indigo-950/60 border border-indigo-500/30 flex items-center justify-between gap-2 text-[11px] sm:text-xs text-indigo-200 shrink-0">
       <div class="flex items-center gap-1.5 min-w-0">
         <i data-lucide="touchpad" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i>
-        <span class="truncate">Tap any lift widget to toggle status.</span>
+        <span id="staff-banner-text" class="truncate">Tap any lift widget to toggle status.</span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <a href="#audit-section" class="px-2 py-0.5 rounded bg-indigo-900/70 hover:bg-indigo-800 border border-indigo-500/30 font-semibold text-indigo-200 hover:text-white transition">Audit Logs ↓</a>
+        <a id="jump-logs-link" href="#audit-section" class="px-2 py-0.5 rounded bg-indigo-900/70 hover:bg-indigo-800 border border-indigo-500/30 font-semibold text-indigo-200 hover:text-white transition">Audit Logs ↓</a>
         <a id="jump-charts-link" href="#analytics-section" class="hidden px-2 py-0.5 rounded bg-emerald-900/60 hover:bg-emerald-800 border border-emerald-500/30 font-semibold text-emerald-200 hover:text-white transition">Analytics Charts ↓</a>
       </div>
     </div>
 
-    <!-- Widgets Container: stretches dynamically across available mobile screen space -->
-    <main id="wings-container" class="flex-1 flex flex-col justify-between gap-2 sm:gap-5 min-h-0">
+    <!-- Widgets Container: sized to fit mobile viewport cleanly without overlapping filters/tables below -->
+    <main id="wings-container" class="min-h-[calc(100dvh-6.25rem)] sm:min-h-0 flex flex-col justify-between gap-2 sm:gap-5 shrink-0">
       <!-- Wing Sections injected dynamically by JS -->
     </main>
 
-    <!-- Audit Trail Section (Visible ONLY to Technician & Admin) -->
-    <section id="audit-section" class="hidden mt-6 pt-5 border-t border-slate-800 shrink-0">
+    <!-- Audit Trail Section (Visible ONLY to Technician & Admin; strictly hidden for Resident & HK) -->
+    <section id="audit-section" class="hidden mt-8 pt-6 border-t border-slate-800 shrink-0 relative z-10">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
         <div>
           <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
@@ -169,7 +185,7 @@
       </div>
 
       <!-- Audit Filter Bar (Visible to Technician & Admin) -->
-      <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-3 mb-3 grid grid-cols-2 sm:grid-cols-5 gap-2">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 mb-3 grid grid-cols-2 sm:grid-cols-5 gap-2">
         <div>
           <label for="filter-wing" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Wing</label>
           <select id="filter-wing" onchange="onAuditFilterChange()"
@@ -245,9 +261,8 @@
       </div>
     </section>
 
-
     <!-- Analytics Section (Visible ONLY to Admin: Line & Pie Charts for Uptime & Downtime) -->
-    <section id="analytics-section" class="hidden mt-8 pt-6 border-t border-slate-800 shrink-0">
+    <section id="analytics-section" class="hidden mt-8 pt-6 border-t border-slate-800 shrink-0 relative z-10">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div>
           <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
@@ -307,21 +322,26 @@
       </div>
 
       <form onsubmit="submitPasscode(event)" class="space-y-3.5">
-        <!-- Two Distinct Username Options -->
+        <!-- Three Distinct Username Options: Technician, HK, Admin -->
         <div>
           <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
             Select Username
           </label>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-3 gap-1.5">
             <button type="button" id="select-role-Technician" onclick="selectLoginUser('Technician')"
-              class="py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
-              Technician
+              class="py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition">
+              <i data-lucide="wrench" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>Tech</span>
+            </button>
+            <button type="button" id="select-role-HK" onclick="selectLoginUser('HK')"
+              class="py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>HK</span>
             </button>
             <button type="button" id="select-role-Admin" onclick="selectLoginUser('Admin')"
-              class="py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="user-cog" class="w-3.5 h-3.5"></i>
-              Admin
+              class="py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition">
+              <i data-lucide="user-cog" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>Admin</span>
             </button>
           </div>
         </div>
@@ -415,6 +435,12 @@
         hash: "4b92a573074d52d42c24efca6e0c98fe5e9762dd459c7d8debf404721ee38bbc",
         masked: "••••"
       },
+      HK: {
+        username: "HK",
+        salt: "AA_HK_SALT_2026",
+        hash: "e6b87b5fed2bf05977cbc929c98cd5b206611df1d0581919600f325d766784ea",
+        masked: "••••"
+      },
       Admin: {
         username: "Admin",
         salt: "AA_ADMIN_SALT_2026",
@@ -452,7 +478,7 @@
       return { ok: false, reason: `Invalid password for ${role}.` };
     }
 
-    // Re-authenticate active session against Firebase RTDB at appropriate events (boot, toggle, delete)
+    // Re-authenticate active session against Firebase RTDB at appropriate events
     async function validateActiveSessionFromDB() {
       if (!storedSessionRole || !sessionTokenHash) {
         currentRole = "Resident";
@@ -477,7 +503,7 @@
       return false;
     }
 
-    // Format Date & Time cleanly (e.g., "28 Nov 26, 07:30 PM")
+    // Format Date & Time cleanly (e.g., "01 Dec 26, 06:14 PM")
     function formatDateTime(timestamp) {
       if (!timestamp) return "Just now";
       const d = new Date(timestamp);
@@ -486,9 +512,7 @@
       return `${day}, ${time}`;
     }
 
-    // Format Downtime Duration:
-    // - In minutes if less than 1 hour (e.g., "0 mins", "24 mins")
-    // - In hours and mins if >= 1 hour (e.g., "1 hr 15 mins", "3 hrs 05 mins")
+    // Format Downtime Duration
     function formatDowntimeDuration(ms) {
       if (!ms || ms < 0) return "0 mins";
       const totalMins = Math.floor(ms / 60000);
@@ -528,7 +552,7 @@
         await set(credRef, INITIAL_CREDENTIAL_SEED);
       } else {
         const existing = credSnap.val();
-        for (const role of ["Technician", "Admin"]) {
+        for (const role of ["Technician", "HK", "Admin"]) {
           if (!existing[role] || existing[role].hash !== INITIAL_CREDENTIAL_SEED[role].hash) {
             await set(ref(db, `auth_credentials/${role}`), INITIAL_CREDENTIAL_SEED[role]);
           }
@@ -548,6 +572,7 @@
               wing: group.wing,
               lift: liftName,
               status: "WORKING",
+              garbageCollection: false,
               previousStatus: "INITIALIZED",
               updatedAt: now,
               outOfOrderSince: null
@@ -561,7 +586,8 @@
     // Render the 10 Lift Widgets
     function renderWidgets() {
       const container = document.getElementById("wings-container");
-      const isEditable = currentRole === "Technician" || currentRole === "Admin";
+      const isStaffEditable = currentRole === "Technician" || currentRole === "Admin";
+      const isHKEditable = currentRole === "HK";
       const now = Date.now();
 
       container.innerHTML = LIFT_CONFIG.map(group => {
@@ -571,24 +597,54 @@
             wing: group.wing,
             lift: liftName,
             status: "WORKING",
+            garbageCollection: false,
             updatedAt: now,
             outOfOrderSince: null
           };
 
           const isWorking = data.status === "WORKING";
-          const stateClass = isWorking ? "widget-working" : "widget-out";
+          // Garbage collection is active ONLY when lift is WORKING and garbageCollection is true
+          const isGarbageActive = isWorking && Boolean(data.garbageCollection);
+
+          // Card visual class:
+          // - Out of Order -> Red widget-out
+          // - Working + Garbage Collection -> Yellow border & shadow (widget-garbage)
+          // - Working normal -> Green widget-working
+          let stateClass = "widget-out";
+          if (isWorking) {
+            stateClass = isGarbageActive ? "widget-garbage" : "widget-working";
+          }
+
           const badgeText = isWorking ? "text-emerald-300" : "text-rose-200";
-          const interactiveClass = isEditable ? "interactive-widget hover:brightness-110" : "";
-          const clickAttr = isEditable ? `onclick="toggleLiftStatus('${key}')"` : "";
+
+          // Interactive behavior:
+          // - Technician/Admin can tap any widget
+          // - HK can tap ONLY WORKING lifts
+          const canTap = isStaffEditable || (isHKEditable && isWorking);
+          const interactiveClass = canTap ? "interactive-widget hover:brightness-110" : (isHKEditable && !isWorking ? "opacity-90 cursor-not-allowed" : "");
+          const clickAttr = canTap ? `onclick="handleWidgetTap('${key}')"` : "";
 
           // Icon requirement:
-          // - Working lifts: Green blinking lift icon
-          // - Out of order lifts: Red stable solid circle icon
-          const statusIconHtml = isWorking
-            ? `<span class="inline-flex items-center justify-center text-emerald-400 animate-blink-lift shrink-0" title="Working">
-                 <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]"></i>
-               </span>`
-            : `<span class="inline-block w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.85)] shrink-0" title="Out of Order"></span>`;
+          // - Working lifts: Green blinking lift icon + (if garbageCollection active) blinking dark yellow dustbin icon beside it
+          // - Out of order lifts: Red stable solid circle icon (bin icon vanishes)
+          let statusIconHtml = "";
+          if (isWorking) {
+            const binIconHtml = isGarbageActive
+              ? `<span class="inline-flex items-center justify-center text-yellow-500 animate-blink-bin shrink-0" title="Garbage Collection in Progress">
+                   <i data-lucide="trash-2" class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]"></i>
+                 </span>`
+              : "";
+
+            statusIconHtml = `
+              <div class="flex items-center gap-1 shrink-0">
+                ${binIconHtml}
+                <span class="inline-flex items-center justify-center text-emerald-400 animate-blink-lift shrink-0" title="Working">
+                  <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]"></i>
+                </span>
+              </div>`;
+          } else {
+            statusIconHtml = `<span class="inline-block w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.85)] shrink-0" title="Out of Order"></span>`;
+          }
 
           // Downtime calculation from database timestamp (outOfOrderSince or updatedAt)
           let downtimeHtml = "";
@@ -602,7 +658,7 @@
             <div ${clickAttr}
               class="widget-card ${stateClass} ${interactiveClass} rounded-xl p-2 sm:p-3.5 flex flex-col justify-between select-none relative overflow-hidden h-full">
               
-              <!-- Row 1: Wing & Lift Name + Status Icon -->
+              <!-- Row 1: Wing & Lift Name + Status Icons -->
               <div class="flex items-center justify-between gap-1">
                 <span class="text-[11px] sm:text-sm font-bold text-white tracking-tight truncate">
                   ${data.wing} <span class="text-slate-400 font-normal">•</span> ${data.lift}
@@ -644,14 +700,14 @@
       lucide.createIcons();
     }
 
-    // Toggle Lift Status (Re-authenticates session against DB before mutating)
-    window.toggleLiftStatus = async function(key) {
+    // Unified Widget Tap Handler for Technician, Admin, and HK
+    window.handleWidgetTap = async function(key) {
       if (isUpdating) return;
       isUpdating = true;
 
       try {
         const isValid = await validateActiveSessionFromDB();
-        if (!isValid || (currentRole !== "Technician" && currentRole !== "Admin")) {
+        if (!isValid || !["Technician", "Admin", "HK"].includes(currentRole)) {
           showToast("Session expired. Please login again.", false);
           return;
         }
@@ -659,25 +715,46 @@
         const currentLift = liftsState[key];
         if (!currentLift) return;
 
+        // HK Role Behavior:
+        // - Can only toggle Garbage Collection on a WORKING lift
+        // - Does NOT create audit logs
+        if (currentRole === "HK") {
+          if (currentLift.status !== "WORKING") {
+            showToast("Cannot set garbage collection on an Out of Order lift.", false);
+            return;
+          }
+
+          const nextGarbageState = !Boolean(currentLift.garbageCollection);
+          await set(ref(db, `lifts/${key}/garbageCollection`), nextGarbageState);
+
+          showToast(
+            nextGarbageState
+              ? `${currentLift.wing} ${currentLift.lift}: Garbage collection started`
+              : `${currentLift.wing} ${currentLift.lift}: Garbage collection completed`,
+            true
+          );
+          return;
+        }
+
+        // Technician & Admin Behavior:
+        // - Toggles WORKING <-> OUT OF ORDER
+        // - If lift becomes OUT OF ORDER, garbageCollection automatically clears to false (bin vanishes, red state applies)
         const previousStatus = currentLift.status;
         const newStatus = previousStatus === "WORKING" ? "OUT OF ORDER" : "WORKING";
         const now = Date.now();
         const durationMs = currentLift.updatedAt ? (now - currentLift.updatedAt) : 0;
-
-        // Track outOfOrderSince in DB so downtime duration persists accurately across reloads
         const outOfOrderSince = newStatus === "OUT OF ORDER" ? now : null;
 
-        // 1. Update Lift Node
         await set(ref(db, `lifts/${key}`), {
           wing: currentLift.wing,
           lift: currentLift.lift,
           status: newStatus,
+          garbageCollection: false,
           previousStatus: previousStatus,
           updatedAt: now,
           outOfOrderSince: outOfOrderSince
         });
 
-        // 2. Append to Audit Trail Node
         await push(ref(db, "audit_logs"), {
           wing: currentLift.wing,
           lift: currentLift.lift,
@@ -698,8 +775,7 @@
       }
     };
 
-
-    // Filter State for Audit Logs
+    // Filter State for Audit Logs (Technician & Admin)
     let auditFilters = {
       wing: "ALL",
       lift: "ALL",
@@ -707,8 +783,45 @@
       role: "ALL"
     };
 
+    // Dynamically update Lift dropdown options based on selected Wing:
+    // When Wing C is selected, enable ONLY All Lifts, Lift A, and Lift B
+    function syncLiftFilterOptionsForWing(selectedWing) {
+      const liftSelect = document.getElementById("filter-lift");
+      if (!liftSelect) return;
+
+      const optC = liftSelect.querySelector('option[value="Lift C"]');
+      const optD = liftSelect.querySelector('option[value="Lift D"]');
+
+      if (selectedWing === "Wing C") {
+        if (optC) {
+          optC.disabled = true;
+          optC.hidden = true;
+        }
+        if (optD) {
+          optD.disabled = true;
+          optD.hidden = true;
+        }
+        if (liftSelect.value === "Lift C" || liftSelect.value === "Lift D") {
+          liftSelect.value = "ALL";
+          auditFilters.lift = "ALL";
+        }
+      } else {
+        if (optC) {
+          optC.disabled = false;
+          optC.hidden = false;
+        }
+        if (optD) {
+          optD.disabled = false;
+          optD.hidden = false;
+        }
+      }
+    }
+
     window.onAuditFilterChange = function() {
-      auditFilters.wing = document.getElementById("filter-wing")?.value || "ALL";
+      const wingVal = document.getElementById("filter-wing")?.value || "ALL";
+      auditFilters.wing = wingVal;
+      syncLiftFilterOptionsForWing(wingVal);
+
       auditFilters.lift = document.getElementById("filter-lift")?.value || "ALL";
       auditFilters.status = document.getElementById("filter-status")?.value || "ALL";
       auditFilters.role = document.getElementById("filter-role")?.value || "ALL";
@@ -718,6 +831,7 @@
     window.resetAuditFilters = function() {
       auditFilters = { wing: "ALL", lift: "ALL", status: "ALL", role: "ALL" };
       if (document.getElementById("filter-wing")) document.getElementById("filter-wing").value = "ALL";
+      syncLiftFilterOptionsForWing("ALL");
       if (document.getElementById("filter-lift")) document.getElementById("filter-lift").value = "ALL";
       if (document.getElementById("filter-status")) document.getElementById("filter-status").value = "ALL";
       if (document.getElementById("filter-role")) document.getElementById("filter-role").value = "ALL";
@@ -745,7 +859,6 @@
     let lineChartInstance = null;
     let pieChartInstance = null;
 
-    // Compute Uptime and Downtime minutes/percentages for all 10 lifts using DB states & audit logs
     function computeLiftAnalytics() {
       const now = Date.now();
       const labels = [];
@@ -754,7 +867,6 @@
       let totalUptimeMs = 0;
       let totalDowntimeMs = 0;
 
-      // Group audit logs by lift key ascending
       const logsByLift = {};
       for (const log of auditLogs) {
         const k = getLiftKey(log.wing, log.lift);
@@ -774,17 +886,13 @@
           let upMs = 0;
           let downMs = 0;
 
-          // Sum durations from audit transitions where previousStatus is known
           for (const entry of liftLogs) {
-            const sinceTs = entry.updatedAt || now;
-            // Parse priorDuration or fallback to small window
             const prevStatus = entry.previousStatus;
             const estMs = entry._durationMs || 0;
             if (prevStatus === "OUT OF ORDER") downMs += estMs;
             else if (prevStatus === "WORKING") upMs += estMs;
           }
 
-          // Add current active state duration up to 'now'
           const currentSince = data.status === "OUT OF ORDER"
             ? (data.outOfOrderSince || data.updatedAt || now)
             : (data.updatedAt || now);
@@ -911,9 +1019,14 @@
       });
     }
 
-    // Render Audit Logs Table (Filtered for Technician & Admin)
+    // Render Audit Logs Table (Strictly restricted to Technician & Admin)
     function renderAuditLogs() {
       const tbody = document.getElementById("audit-table-body");
+      if (currentRole !== "Technician" && currentRole !== "Admin") {
+        tbody.innerHTML = "";
+        return;
+      }
+
       const visibleLogs = getFilteredAuditLogs();
       if (visibleLogs.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-500">No matching audit logs found.</td></tr>`;
@@ -1026,6 +1139,8 @@
       const authBtnText = document.getElementById("auth-btn-text");
       const authIcon = document.getElementById("auth-icon");
       const staffBanner = document.getElementById("staff-banner");
+      const staffBannerText = document.getElementById("staff-banner-text");
+      const jumpLogsLink = document.getElementById("jump-logs-link");
       const jumpChartsLink = document.getElementById("jump-charts-link");
       const auditSection = document.getElementById("audit-section");
       const adminAuditActions = document.getElementById("admin-audit-actions");
@@ -1038,6 +1153,20 @@
         authBtnText.textContent = "Login";
         authIcon.setAttribute("data-lucide", "lock");
         staffBanner.classList.add("hidden");
+        jumpLogsLink.classList.add("hidden");
+        jumpChartsLink.classList.add("hidden");
+        auditSection.classList.add("hidden");
+        adminAuditActions.classList.add("hidden");
+        adminAuditActions.classList.remove("flex");
+        analyticsSection.classList.add("hidden");
+      } else if (currentRole === "HK") {
+        // HK cannot view any audit logs; can tap WORKING lifts to toggle garbage collection
+        badge.className = "px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-semibold uppercase tracking-wider bg-yellow-500/20 text-yellow-300 border border-yellow-500/40";
+        authBtnText.textContent = "Logout";
+        authIcon.setAttribute("data-lucide", "log-out");
+        staffBanner.classList.remove("hidden");
+        staffBannerText.textContent = "Tap a WORKING lift to toggle Garbage Collection status.";
+        jumpLogsLink.classList.add("hidden");
         jumpChartsLink.classList.add("hidden");
         auditSection.classList.add("hidden");
         adminAuditActions.classList.add("hidden");
@@ -1048,6 +1177,8 @@
         authBtnText.textContent = "Logout";
         authIcon.setAttribute("data-lucide", "log-out");
         staffBanner.classList.remove("hidden");
+        staffBannerText.textContent = "Tap any lift widget to toggle status.";
+        jumpLogsLink.classList.remove("hidden");
         jumpChartsLink.classList.add("hidden");
         auditSection.classList.remove("hidden");
         adminAuditActions.classList.add("hidden");
@@ -1058,6 +1189,8 @@
         authBtnText.textContent = "Logout";
         authIcon.setAttribute("data-lucide", "log-out");
         staffBanner.classList.remove("hidden");
+        staffBannerText.textContent = "Tap any lift widget to toggle status.";
+        jumpLogsLink.classList.remove("hidden");
         jumpChartsLink.classList.remove("hidden");
         auditSection.classList.remove("hidden");
         adminAuditActions.classList.remove("hidden");
@@ -1067,24 +1200,32 @@
 
       lucide.createIcons();
       renderWidgets();
+      renderAuditLogs();
       renderAnalyticsCharts();
     }
 
-    // Username Selector inside Login Modal
+    // Username Selector inside Login Modal (Technician, HK, Admin)
     window.selectLoginUser = function(role) {
       selectedLoginRole = role;
       const techBtn = document.getElementById("select-role-Technician");
+      const hkBtn = document.getElementById("select-role-HK");
       const adminBtn = document.getElementById("select-role-Admin");
       const error = document.getElementById("login-error");
       error.classList.add("hidden");
 
+      const inactiveClass = "py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200";
+      techBtn.className = inactiveClass;
+      hkBtn.className = inactiveClass;
+      adminBtn.className = inactiveClass;
+
       if (role === "Technician") {
-        techBtn.className = "py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-amber-500/20 border-amber-400 text-amber-200 shadow-sm";
-        adminBtn.className = "py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200";
+        techBtn.className = "py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition bg-amber-500/20 border-amber-400 text-amber-200 shadow-sm";
+      } else if (role === "HK") {
+        hkBtn.className = "py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition bg-yellow-500/20 border-yellow-400 text-yellow-200 shadow-sm";
       } else {
-        adminBtn.className = "py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-indigo-500/20 border-indigo-400 text-indigo-200 shadow-sm";
-        techBtn.className = "py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200";
+        adminBtn.className = "py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition bg-indigo-500/20 border-indigo-400 text-indigo-200 shadow-sm";
       }
+
       const adminJumpBox = document.getElementById("admin-quick-jump-box");
       if (adminJumpBox) {
         if (role === "Admin") adminJumpBox.classList.remove("hidden");
