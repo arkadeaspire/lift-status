@@ -378,6 +378,67 @@
     </div>
   </div>
 
+  <!-- Admin Lift Action Modal (Triggered when Admin taps any lift widget) -->
+  <div id="admin-action-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4" onclick="if(event.target === this) closeAdminActionModal()">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-xs p-5 shadow-2xl transform transition-all">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 id="admin-modal-lift-title" class="text-base font-bold text-white truncate">Wing A • Lift A</h3>
+            <p id="admin-modal-lift-subtitle" class="text-[11px] text-slate-400 truncate">Select an action below</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeAdminActionModal()" class="text-slate-400 hover:text-white p-1 shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <!-- Option 1: Set Lift Status -->
+        <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">1. Lift Operational Status</span>
+            <span id="admin-modal-status-pill" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase">WORKING</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="admin-btn-set-working" onclick="adminSetLiftStatus('WORKING')"
+              class="py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>Working</span>
+            </button>
+            <button type="button" id="admin-btn-set-out" onclick="adminSetLiftStatus('OUT OF ORDER')"
+              class="py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>Out of Order</span>
+            </button>
+          </div>
+          <p class="text-[10.5px] text-slate-400 leading-snug">
+            Setting <span class="text-rose-300 font-semibold">Out of Order</span> automatically resets Garbage Collection.
+          </p>
+        </div>
+
+        <!-- Option 2: Set Garbage Collection Status -->
+        <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">2. Garbage Collection</span>
+            <span id="admin-modal-gc-pill" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase">OFF</span>
+          </div>
+          <button type="button" id="admin-btn-toggle-gc" onclick="adminToggleGarbageFromModal()"
+            class="w-full py-2 px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5 shrink-0"></i>
+            <span id="admin-btn-toggle-gc-text">Start Garbage Collection</span>
+          </button>
+          <p id="admin-modal-gc-note" class="text-[10.5px] text-slate-400 leading-snug">
+            Only available while the lift is Working.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Confirmation Toast -->
   <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-full bg-slate-800 border border-slate-700 text-xs sm:text-sm font-medium text-white shadow-2xl">
     <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -553,7 +614,7 @@
       } else {
         const existing = credSnap.val();
         for (const role of ["Technician", "HK", "Admin"]) {
-          if (!existing[role] || existing[role].hash !== INITIAL_CREDENTIAL_SEED[role].hash) {
+          if (!existing[role] || !existing[role].hash) {
             await set(ref(db, `auth_credentials/${role}`), INITIAL_CREDENTIAL_SEED[role]);
           }
         }
@@ -618,9 +679,12 @@
           const badgeText = isWorking ? "text-emerald-300" : "text-rose-200";
 
           // Interactive behavior:
-          // - Technician/Admin can tap any widget
-          // - HK can tap ONLY WORKING lifts
-          const canTap = isStaffEditable || (isHKEditable && isWorking);
+          // - Admin can tap any widget to open the Lift Status / Garbage Collection options modal
+          // - Technician can tap any widget to toggle WORKING <-> OUT OF ORDER
+          // - HK can tap ONLY WORKING lifts to toggle Garbage Collection
+          const isAdmin = currentRole === "Admin";
+          const isTech = currentRole === "Technician";
+          const canTap = isAdmin || isTech || (isHKEditable && isWorking);
           const interactiveClass = canTap ? "interactive-widget hover:brightness-110" : (isHKEditable && !isWorking ? "opacity-90 cursor-not-allowed" : "");
           const clickAttr = canTap ? `onclick="handleWidgetTap('${key}')"` : "";
 
@@ -700,7 +764,206 @@
       lucide.createIcons();
     }
 
-    // Unified Widget Tap Handler for Technician, Admin, and HK
+    // Toggle ONLY Garbage Collection status (keeps WORKING lifts WORKING)
+    window.toggleGarbageCollection = async function(key) {
+      if (isUpdating) return;
+      isUpdating = true;
+
+      try {
+        const isValid = await validateActiveSessionFromDB();
+        if (!isValid || !["HK", "Admin"].includes(currentRole)) {
+          showToast("Session expired. Please login again.", false);
+          return;
+        }
+
+        const currentLift = liftsState[key];
+        if (!currentLift) return;
+
+        if (currentLift.status !== "WORKING") {
+          showToast("Cannot set garbage collection on an Out of Order lift.", false);
+          return;
+        }
+
+        const nextGarbageState = !Boolean(currentLift.garbageCollection);
+        await set(ref(db, `lifts/${key}/garbageCollection`), nextGarbageState);
+
+        showToast(
+          nextGarbageState
+            ? `${currentLift.wing} ${currentLift.lift}: Garbage collection started`
+            : `${currentLift.wing} ${currentLift.lift}: Garbage collection completed`,
+          true
+        );
+      } catch (err) {
+        console.error("Firebase garbage update failed:", err);
+        showToast("Update failed. Check connection.", false);
+      } finally {
+        isUpdating = false;
+      }
+    };
+
+    let activeAdminLiftKey = null;
+
+    function syncAdminActionModalUI() {
+      if (!activeAdminLiftKey) return;
+      const lift = liftsState[activeAdminLiftKey];
+      if (!lift) return;
+
+      const isWorking = lift.status === "WORKING";
+      const isGC = isWorking && Boolean(lift.garbageCollection);
+
+      document.getElementById("admin-modal-lift-title").textContent = `${lift.wing} • ${lift.lift}`;
+      document.getElementById("admin-modal-lift-subtitle").textContent = `Last updated: ${formatDateTime(lift.updatedAt)}`;
+
+      const statusPill = document.getElementById("admin-modal-status-pill");
+      statusPill.textContent = lift.status;
+      statusPill.className = isWorking
+        ? "px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+        : "px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-500/15 text-rose-300 border border-rose-500/30";
+
+      const btnWorking = document.getElementById("admin-btn-set-working");
+      const btnOut = document.getElementById("admin-btn-set-out");
+
+      btnWorking.className = isWorking
+        ? "py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-emerald-500/25 border-emerald-400 text-emerald-200 shadow-sm"
+        : "py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-slate-900 hover:bg-emerald-500/15 border-slate-700 text-slate-300 hover:text-emerald-200";
+
+      btnOut.className = !isWorking
+        ? "py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-rose-500/25 border-rose-400 text-rose-200 shadow-sm"
+        : "py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-slate-900 hover:bg-rose-500/15 border-slate-700 text-slate-300 hover:text-rose-200";
+
+      const gcPill = document.getElementById("admin-modal-gc-pill");
+      const gcBtn = document.getElementById("admin-btn-toggle-gc");
+      const gcBtnText = document.getElementById("admin-btn-toggle-gc-text");
+      const gcNote = document.getElementById("admin-modal-gc-note");
+
+      if (!isWorking) {
+        gcPill.textContent = "RESET";
+        gcPill.className = "px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-800 text-slate-400 border border-slate-700";
+        gcBtn.disabled = true;
+        gcBtn.className = "w-full py-2 px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-slate-900/60 border-slate-800 text-slate-500 cursor-not-allowed";
+        gcBtnText.textContent = "Unavailable (Lift Out of Order)";
+        gcNote.textContent = "Garbage collection was reset because this lift is Out of Order.";
+      } else if (isGC) {
+        gcPill.textContent = "ACTIVE";
+        gcPill.className = "px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-yellow-500/20 text-yellow-300 border border-yellow-500/40";
+        gcBtn.disabled = false;
+        gcBtn.className = "w-full py-2 px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-yellow-500/25 hover:bg-yellow-500/35 border-yellow-400 text-yellow-200";
+        gcBtnText.textContent = "Stop Garbage Collection";
+        gcNote.textContent = "Lift remains Working while Garbage Collection is active.";
+      } else {
+        gcPill.textContent = "OFF";
+        gcPill.className = "px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-800 text-slate-300 border border-slate-700";
+        gcBtn.disabled = false;
+        gcBtn.className = "w-full py-2 px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-slate-900 hover:bg-yellow-500/20 border-yellow-500/40 text-yellow-300";
+        gcBtnText.textContent = "Start Garbage Collection";
+        gcNote.textContent = "Marks Garbage Collection active without changing Working status.";
+      }
+
+      lucide.createIcons();
+    }
+
+    window.openAdminActionModal = function(key) {
+      activeAdminLiftKey = key;
+      syncAdminActionModalUI();
+      const modal = document.getElementById("admin-action-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    };
+
+    window.closeAdminActionModal = function() {
+      activeAdminLiftKey = null;
+      const modal = document.getElementById("admin-action-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    // Explicit Operational Status Setter (WORKING or OUT OF ORDER)
+    // Setting OUT OF ORDER overrides and resets garbageCollection to false
+    window.setLiftOperationalStatus = async function(key, targetStatus) {
+      if (isUpdating) return;
+      isUpdating = true;
+
+      try {
+        const isValid = await validateActiveSessionFromDB();
+        if (!isValid || !["Technician", "Admin"].includes(currentRole)) {
+          showToast("Session expired. Please login again.", false);
+          return;
+        }
+
+        const currentLift = liftsState[key];
+        if (!currentLift) return;
+
+        const previousStatus = currentLift.status;
+        if (previousStatus === targetStatus) {
+          // Even if already OUT OF ORDER, ensure garbageCollection is strictly reset
+          if (targetStatus === "OUT OF ORDER" && currentLift.garbageCollection) {
+            await set(ref(db, `lifts/${key}/garbageCollection`), false);
+          }
+          showToast(`${currentLift.wing} ${currentLift.lift} is already ${targetStatus}`, targetStatus === "WORKING");
+          return;
+        }
+
+        const now = Date.now();
+        const durationMs = currentLift.updatedAt ? (now - currentLift.updatedAt) : 0;
+        const outOfOrderSince = targetStatus === "OUT OF ORDER" ? now : null;
+        const wasGCActive = Boolean(currentLift.garbageCollection);
+
+        await set(ref(db, `lifts/${key}`), {
+          wing: currentLift.wing,
+          lift: currentLift.lift,
+          status: targetStatus,
+          garbageCollection: false,
+          previousStatus: previousStatus,
+          updatedAt: now,
+          outOfOrderSince: outOfOrderSince
+        });
+
+        await push(ref(db, "audit_logs"), {
+          wing: currentLift.wing,
+          lift: currentLift.lift,
+          previousStatus: previousStatus,
+          newStatus: targetStatus,
+          updatedAt: now,
+          formattedTime: formatDateTime(now),
+          priorDuration: formatPriorDuration(durationMs),
+          changedBy: currentRole
+        });
+
+        const resetSuffix = (targetStatus === "OUT OF ORDER" && wasGCActive)
+          ? " (Garbage Collection reset)"
+          : "";
+        showToast(`${currentLift.wing} ${currentLift.lift} → ${targetStatus}${resetSuffix}`, targetStatus === "WORKING");
+      } catch (err) {
+        console.error("Firebase status update failed:", err);
+        showToast("Update failed. Check connection.", false);
+      } finally {
+        isUpdating = false;
+      }
+    };
+
+    window.adminSetLiftStatus = async function(targetStatus) {
+      if (!activeAdminLiftKey) return;
+      const key = activeAdminLiftKey;
+      await window.setLiftOperationalStatus(key, targetStatus);
+      closeAdminActionModal();
+    };
+
+    window.adminToggleGarbageFromModal = async function() {
+      if (!activeAdminLiftKey) return;
+      const key = activeAdminLiftKey;
+      await window.toggleGarbageCollection(key);
+      closeAdminActionModal();
+    };
+
+    // Toggle Lift Operational Status (WORKING <-> OUT OF ORDER) for Technician
+    window.toggleLiftWorkingStatus = async function(key) {
+      const currentLift = liftsState[key];
+      if (!currentLift) return;
+      const nextStatus = currentLift.status === "WORKING" ? "OUT OF ORDER" : "WORKING";
+      await window.setLiftOperationalStatus(key, nextStatus);
+    };
+
+    // Unified Widget Tap Handler for Admin, Technician, and HK
     window.handleWidgetTap = async function(key) {
       if (isUpdating) return;
       isUpdating = true;
@@ -712,65 +975,17 @@
           return;
         }
 
-        const currentLift = liftsState[key];
-        if (!currentLift) return;
-
-        // HK Role Behavior:
-        // - Can only toggle Garbage Collection on a WORKING lift
-        // - Does NOT create audit logs
-        if (currentRole === "HK") {
-          if (currentLift.status !== "WORKING") {
-            showToast("Cannot set garbage collection on an Out of Order lift.", false);
-            return;
-          }
-
-          const nextGarbageState = !Boolean(currentLift.garbageCollection);
-          await set(ref(db, `lifts/${key}/garbageCollection`), nextGarbageState);
-
-          showToast(
-            nextGarbageState
-              ? `${currentLift.wing} ${currentLift.lift}: Garbage collection started`
-              : `${currentLift.wing} ${currentLift.lift}: Garbage collection completed`,
-            true
-          );
-          return;
+        isUpdating = false;
+        if (currentRole === "Admin") {
+          openAdminActionModal(key);
+        } else if (currentRole === "HK") {
+          await window.toggleGarbageCollection(key);
+        } else if (currentRole === "Technician") {
+          await window.toggleLiftWorkingStatus(key);
         }
-
-        // Technician & Admin Behavior:
-        // - Toggles WORKING <-> OUT OF ORDER
-        // - If lift becomes OUT OF ORDER, garbageCollection automatically clears to false (bin vanishes, red state applies)
-        const previousStatus = currentLift.status;
-        const newStatus = previousStatus === "WORKING" ? "OUT OF ORDER" : "WORKING";
-        const now = Date.now();
-        const durationMs = currentLift.updatedAt ? (now - currentLift.updatedAt) : 0;
-        const outOfOrderSince = newStatus === "OUT OF ORDER" ? now : null;
-
-        await set(ref(db, `lifts/${key}`), {
-          wing: currentLift.wing,
-          lift: currentLift.lift,
-          status: newStatus,
-          garbageCollection: false,
-          previousStatus: previousStatus,
-          updatedAt: now,
-          outOfOrderSince: outOfOrderSince
-        });
-
-        await push(ref(db, "audit_logs"), {
-          wing: currentLift.wing,
-          lift: currentLift.lift,
-          previousStatus: previousStatus,
-          newStatus: newStatus,
-          updatedAt: now,
-          formattedTime: formatDateTime(now),
-          priorDuration: formatPriorDuration(durationMs),
-          changedBy: currentRole
-        });
-
-        showToast(`${currentLift.wing} ${currentLift.lift} → ${newStatus}`, newStatus === "WORKING");
       } catch (err) {
         console.error("Firebase update failed:", err);
         showToast("Update failed. Check connection.", false);
-      } finally {
         isUpdating = false;
       }
     };
@@ -1189,7 +1404,7 @@
         authBtnText.textContent = "Logout";
         authIcon.setAttribute("data-lucide", "log-out");
         staffBanner.classList.remove("hidden");
-        staffBannerText.textContent = "Tap any lift widget to toggle status.";
+        staffBannerText.textContent = "Tap any lift widget to set Lift Status or Garbage Collection.";
         jumpLogsLink.classList.remove("hidden");
         jumpChartsLink.classList.remove("hidden");
         auditSection.classList.remove("hidden");
@@ -1341,6 +1556,7 @@
         if (snapshot.exists()) {
           liftsState = snapshot.val();
           renderWidgets();
+          syncAdminActionModalUI();
           renderAnalyticsCharts();
         }
       }, (error) => {
